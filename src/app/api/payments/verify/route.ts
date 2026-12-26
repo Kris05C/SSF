@@ -32,7 +32,7 @@ export async function POST(request: Request) {
   }
 
   const d = parsed.data;
-  const order = getOrderByNumber(d.orderNumber);
+  const order = await getOrderByNumber(d.orderNumber);
   if (!order) {
     return NextResponse.json({ error: "Order not found" }, { status: 404 });
   }
@@ -70,7 +70,7 @@ export async function POST(request: Request) {
   const expectedAmountInr =
     order.payment_method === "cod_advance" ? order.advance_required_inr : order.total_inr;
 
-  const result = recordOrderPayment({
+  const result = await recordOrderPayment({
     orderNumber: d.orderNumber,
     gateway: d.gateway,
     gatewayOrderId: d.gatewayOrderId,

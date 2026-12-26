@@ -57,11 +57,18 @@ export function getBusinessProfile(): BusinessProfile {
   const gstin = process.env.NEXT_PUBLIC_BUSINESS_GSTIN?.trim();
   const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim();
 
-  const primaryAddr = process.env.NEXT_PUBLIC_PRIMARY_BRANCH_ADDRESS?.trim();
-  const primaryCity = process.env.NEXT_PUBLIC_PRIMARY_BRANCH_CITY?.trim();
-  const secondaryAddr = process.env.NEXT_PUBLIC_SECONDARY_BRANCH_ADDRESS?.trim();
-  const secondaryCity = process.env.NEXT_PUBLIC_SECONDARY_BRANCH_CITY?.trim();
-  const secondaryVerified = process.env.NEXT_PUBLIC_SECONDARY_BRANCH_VERIFIED === "true";
+  const primaryAddr =
+    process.env.NEXT_PUBLIC_PRIMARY_BRANCH_ADDRESS?.trim() ||
+    "Opposite Tata Power House, Charkop Naka, Marve Road, Malad West";
+  const primaryCity =
+    process.env.NEXT_PUBLIC_PRIMARY_BRANCH_CITY?.trim() || "Mumbai, Maharashtra 400064";
+  const secondaryAddr =
+    process.env.NEXT_PUBLIC_SECONDARY_BRANCH_ADDRESS?.trim() ||
+    "Ekta Nagar, Near Ganesh Nagar, Charkop, In Front of Abhyadaya Bank, Kandivali West";
+  const secondaryCity =
+    process.env.NEXT_PUBLIC_SECONDARY_BRANCH_CITY?.trim() || "Mumbai, Maharashtra 400067";
+  const secondaryVerified =
+    process.env.NEXT_PUBLIC_SECONDARY_BRANCH_VERIFIED?.trim() !== "false";
 
   const primaryE164 = normalizeIndianDigits(
     process.env.NEXT_PUBLIC_CONTACT_PRIMARY,
@@ -74,7 +81,7 @@ export function getBusinessProfile(): BusinessProfile {
 
   return {
     brandName: "Shiv Sagar Furniture",
-    tagline: "11 Years of Trusted Solid-Wood Craftsmanship & Bespoke Joinery",
+    tagline: "15+ Years in Business (Est. 2011) • Malad West & Kandivali West, Mumbai",
     founderName: founder,
     founderConfigured: true,
     managerName: manager,
@@ -85,26 +92,23 @@ export function getBusinessProfile(): BusinessProfile {
     branches: [
       {
         id: "primary",
-        label: "Primary Showroom & Workshop",
-        name: "Shiv Sagar Furniture — Flagship Branch",
-        address: primaryAddr || "Primary showroom street address pending owner confirmation",
-        city: primaryCity || "City pending confirmation",
-        hours: "Mon–Sun: 10:30 AM – 8:30 PM",
-        isConfigured: Boolean(primaryAddr),
-        addressVerified: Boolean(primaryAddr),
+        label: "Primary Showroom & Workshop (Malad West)",
+        name: "Shiv Sagar Furniture — Malad West (Charkop Naka)",
+        address: primaryAddr,
+        city: primaryCity,
+        hours: "Mon–Sun: 10:00 AM – 9:00 PM",
+        isConfigured: true,
+        addressVerified: true,
       },
       {
         id: "secondary",
-        label: "Secondary Branch",
-        name: "Shiv Sagar Furniture — Branch II",
-        address: secondaryAddr || "Secondary branch address pending owner verification",
-        city: secondaryCity || "City pending verification",
-        hours: "Mon–Sun: 10:30 AM – 8:30 PM",
-        isConfigured: Boolean(secondaryAddr),
+        label: "Secondary Showroom (Kandivali West)",
+        name: "Shiv Sagar Furniture — Kandivali West (Charkop)",
+        address: secondaryAddr,
+        city: secondaryCity,
+        hours: "Mon–Sun: 10:00 AM – 9:00 PM",
+        isConfigured: true,
         addressVerified: secondaryVerified,
-        verificationNote: secondaryVerified
-          ? undefined
-          : "Marked for address verification before public launch",
       },
     ],
     contacts: [

@@ -46,8 +46,8 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#E2D6C5] bg-[#FBF8F3]/95 backdrop-blur-md">
-      <div className="bg-[#2A1A11] text-[#FBF8F3] text-[11px] tracking-[0.14em] uppercase py-2 px-4 text-center">
-        11 Years of Trusted Craftsmanship • Online Desk: Chandrabhan Ramsamujh Chaurasiya • UPI, Card &amp; 20% COD Advance
+      <div className="bg-[#2A1A11] text-[#FBF8F3] text-[10px] sm:text-[11px] tracking-[0.12em] sm:tracking-[0.14em] uppercase py-2 px-3 sm:px-4 text-center leading-snug">
+        15+ Years in Business • Malad West &amp; Kandivali West, Mumbai • Online Desk: Chandrabhan Ramsamujh Chaurasiya
       </div>
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 xl:gap-4 px-4 sm:px-6 lg:px-8 h-20">
         <BrandLogo />
@@ -142,13 +142,13 @@ export function SiteHeader() {
       </div>
 
       {mobileOpen && (
-        <div className="lg:hidden border-t border-[#E4DBCD] bg-[#FAF7F2] px-6 py-4 space-y-3">
+        <div className="lg:hidden border-t border-[#E4DBCD] bg-[#FAF7F2] px-5 py-4 space-y-2 max-h-[calc(100dvh-7rem)] overflow-y-auto">
           {NAV_LINKS.map((link) => (
             <Link
               key={link.href}
               href={link.href}
               onClick={() => setMobileOpen(false)}
-              className="block py-2 text-xs uppercase tracking-[0.18em] text-[#22160F] hover:text-[#9C7138]"
+              className="block py-2.5 text-xs uppercase tracking-[0.18em] text-[#22160F] hover:text-[#9C7138]"
             >
               {link.label}
             </Link>

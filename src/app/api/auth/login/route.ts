@@ -1,13 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getDb } from "@/lib/db";
 import { parseJsonBody, shouldUseSecureCookie } from "@/lib/http";
 import {
   SESSION_COOKIE_NAME,
   signSessionToken,
   verifyPassword,
-  type UserRole,
 } from "@/lib/auth/session";
+import { findUserByEmail } from "@/lib/auth/users";
 
 const loginSchema = z.object({
   email: z.string().trim().email(),
@@ -23,20 +22,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Valid email and password are required" }, { status: 400 });
     }
 
-    const db = getDb();
-    const user = db
-      .prepare("SELECT id, name, email, password_hash, role FROM users WHERE LOWER(email) = LOWER(?)")
-      .get(parsed.data.email);
+    const user = await findUserByEmail(parsed.data.email);
 
-    if (!user || !verifyPassword(parsed.data.password, String(user.password_hash))) {
+    if (!user || !verifyPassword(parsed.data.password, user.password_hash)) {
       return NextResponse.json({ error: "Invalid email or password" }, { status: 401 });
     }
 
     const sessionUser = {
-      id: Number(user.id),
-      name: String(user.name),
-      email: String(user.email),
-      role: String(user.role) as UserRole,
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
     };
 
     const token = signSessionToken(sessionUser);

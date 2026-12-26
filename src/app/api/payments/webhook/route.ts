@@ -45,7 +45,7 @@ export async function POST(request: Request) {
     const outcome = payload.event === "payment.failed" ? "failed" : "captured";
     const method = entity.method === "card" ? "card" : "upi";
 
-    const result = recordOrderPayment({
+    const result = await recordOrderPayment({
       orderNumber,
       gateway: liveEnabled ? "razorpay" : "sandbox",
       gatewayOrderId,

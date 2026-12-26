@@ -4,11 +4,15 @@ import { BranchVisitBarClient } from "./BranchVisitBarClient";
 
 export async function BranchVisitBar() {
   await connection();
-  const branches = listBranches().map((b) => ({
+  const [rawBranches, settings] = await Promise.all([
+    listBranches(),
+    getBusinessSettings(),
+  ]);
+
+  const branches = rawBranches.map((b) => ({
     ...b,
     resolvedMapUrl: resolveBranchMapUrl(b),
   }));
-  const settings = getBusinessSettings();
 
   return (
     <BranchVisitBarClient

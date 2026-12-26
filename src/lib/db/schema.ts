@@ -159,6 +159,46 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS appointments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  reference_code TEXT NOT NULL UNIQUE,
+  branch_slug TEXT NOT NULL DEFAULT 'primary',
+  service_type TEXT NOT NULL CHECK (service_type IN ('showroom_visit', 'home_measurement', 'video_consultation')),
+  customer_name TEXT NOT NULL,
+  customer_phone TEXT NOT NULL,
+  customer_email TEXT NOT NULL DEFAULT '',
+  locality TEXT NOT NULL DEFAULT '',
+  preferred_date TEXT NOT NULL,
+  preferred_slot TEXT NOT NULL,
+  notes TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'completed', 'cancelled')),
+  assigned_staff TEXT NOT NULL DEFAULT 'Chandrabhan Ramsamujh Chaurasiya',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS testimonials (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  customer_name TEXT NOT NULL,
+  locality TEXT NOT NULL,
+  project_type TEXT NOT NULL,
+  rating INTEGER NOT NULL DEFAULT 5,
+  quote TEXT NOT NULL,
+  branch_slug TEXT NOT NULL DEFAULT 'primary',
+  is_featured INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS order_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  status TEXT NOT NULL,
+  title TEXT NOT NULL,
+  notes TEXT NOT NULL DEFAULT '',
+  actor_name TEXT NOT NULL DEFAULT 'Shiv Sagar Desk',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_products_category ON products(category_id);
 CREATE INDEX IF NOT EXISTS idx_products_featured ON products(is_featured);
 CREATE INDEX IF NOT EXISTS idx_inquiries_status ON inquiries(status);
@@ -166,4 +206,6 @@ CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
 CREATE INDEX IF NOT EXISTS idx_orders_email ON orders(customer_email);
 CREATE INDEX IF NOT EXISTS idx_payments_order ON payment_transactions(order_id);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_entity ON audit_logs(entity_type, entity_id);
+CREATE INDEX IF NOT EXISTS idx_appointments_branch ON appointments(branch_slug, preferred_date);
+CREATE INDEX IF NOT EXISTS idx_order_events_order ON order_events(order_id);
 `;

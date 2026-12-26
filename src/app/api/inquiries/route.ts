@@ -1,8 +1,7 @@
 import { connection, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser, isStaffRole } from "@/lib/auth/session";
-import { listInquiriesUncached } from "@/lib/catalog";
-import { getDb } from "@/lib/db";
+import { createInquiryRecord, listInquiriesUncached } from "@/lib/catalog";
 import { parseJsonBody } from "@/lib/http";
 
 const inquirySchema = z.object({
@@ -21,12 +20,6 @@ const inquirySchema = z.object({
   message: z.string().trim().min(5, "Please include a short note about your requirement").max(2500),
 });
 
-function generateReferenceCode(): string {
-  const year = new Date().getFullYear();
-  const rand = Math.floor(1000 + Math.random() * 9000);
-  return `SSF-${year}-${rand}`;
-}
-
 export async function GET() {
   await connection();
   const user = await getSessionUser();
@@ -36,7 +29,7 @@ export async function GET() {
   if (!isStaffRole(user.role)) {
     return NextResponse.json({ error: "Forbidden: staff access required" }, { status: 403 });
   }
-  const inquiries = listInquiriesUncached();
+  const inquiries = await listInquiriesUncached();
   return NextResponse.json({ inquiries });
 }
 
@@ -52,44 +45,12 @@ export async function POST(request: Request) {
       );
     }
 
-    const d = parsed.data;
-    const db = getDb();
-    let referenceCode = generateReferenceCode();
-
-    while (db.prepare("SELECT id FROM inquiries WHERE reference_code = ?").get(referenceCode)) {
-      referenceCode = generateReferenceCode();
-    }
-
-    const res = db
-      .prepare(`
-        INSERT INTO inquiries (
-          reference_code, inquiry_type, customer_name, customer_email, customer_phone,
-          city, product_id, product_name, preferred_timber, preferred_finish,
-          dimensions_note, budget_band, quantity, message, status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new')
-      `)
-      .run(
-        referenceCode,
-        d.inquiryType,
-        d.customerName,
-        d.customerEmail,
-        d.customerPhone,
-        d.city,
-        d.productId ?? null,
-        d.productName ?? null,
-        d.preferredTimber ?? null,
-        d.preferredFinish ?? null,
-        d.dimensionsNote ?? null,
-        d.budgetBand ?? null,
-        d.quantity,
-        d.message,
-      );
-
+    const created = await createInquiryRecord(parsed.data);
     return NextResponse.json(
       {
         ok: true,
-        id: Number(res.lastInsertRowid),
-        referenceCode,
+        id: created.id,
+        referenceCode: created.referenceCode,
       },
       { status: 201 },
     );

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Compass, Layers, Ruler, Truck } from "lucide-react";
+import { AppointmentBookingForm } from "@/components/booking/AppointmentBookingForm";
 import { InquiryForm } from "@/components/forms/InquiryForm";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 
@@ -121,13 +122,17 @@ export default function CustomOrdersPage() {
       </section>
 
       {/* Interactive Bespoke Studio Brief */}
-      <section id="commission-studio" className="mx-auto max-w-7xl w-full px-4 sm:px-6 lg:px-8 py-16">
+      <section id="commission-studio" className="mx-auto max-w-7xl w-full px-4 sm:px-6 lg:px-8 py-16 space-y-14">
         <InquiryForm
           defaultType="custom"
           showSpecPreview
           heading="Submit a Custom Commission or Trade Brief"
           subheading="Select your request type, timber, and finish swatch below—your specification summary updates live on the right."
         />
+
+        <div id="home-measurement">
+          <AppointmentBookingForm defaultService="home_measurement" />
+        </div>
       </section>
     </div>
   );

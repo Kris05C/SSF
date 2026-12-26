@@ -18,8 +18,10 @@ import { buildBilingualGeneralEnquiryMessage, buildWhatsAppUrl } from "@/lib/wha
 
 export async function BranchContactBand({ showPolicies = false }: { showPolicies?: boolean }) {
   await connection();
-  const branches = listBranches();
-  const settings = getBusinessSettings();
+  const [branches, settings] = await Promise.all([
+    listBranches(),
+    getBusinessSettings(),
+  ]);
 
   const defaultWaMsg = buildBilingualGeneralEnquiryMessage();
 
@@ -50,7 +52,7 @@ export async function BranchContactBand({ showPolicies = false }: { showPolicies
               )}
               <span className="inline-flex items-center gap-1.5 text-[#2F523E] font-medium">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                11 Years Serving Customers
+                15+ Years in Business (Malad West &amp; Kandivali West)
               </span>
             </div>
           )}

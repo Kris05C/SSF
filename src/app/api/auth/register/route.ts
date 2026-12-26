@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getDb } from "@/lib/db";
 import { parseJsonBody, shouldUseSecureCookie } from "@/lib/http";
-import { hashPassword, SESSION_COOKIE_NAME, signSessionToken } from "@/lib/auth/session";
+import { SESSION_COOKIE_NAME, signSessionToken } from "@/lib/auth/session";
+import { createCustomerUser, findUserByEmail } from "@/lib/auth/users";
 
 const registerSchema = z.object({
   name: z.string().trim().min(2).max(100),
@@ -23,33 +23,13 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = getDb();
-    const existing = db
-      .prepare("SELECT id FROM users WHERE LOWER(email) = LOWER(?)")
-      .get(parsed.data.email);
+    const existing = await findUserByEmail(parsed.data.email);
     if (existing) {
       return NextResponse.json({ error: "An account with this email already exists." }, { status: 409 });
     }
 
     // Strictly enforce customer role on public registration
-    const res = db
-      .prepare(`
-        INSERT INTO users (name, email, phone, password_hash, role, branch_scope)
-        VALUES (?, ?, ?, ?, 'customer', NULL)
-      `)
-      .run(
-        parsed.data.name,
-        parsed.data.email.toLowerCase(),
-        parsed.data.phone,
-        hashPassword(parsed.data.password),
-      );
-
-    const sessionUser = {
-      id: Number(res.lastInsertRowid),
-      name: parsed.data.name,
-      email: parsed.data.email.toLowerCase(),
-      role: "customer" as const,
-    };
+    const sessionUser = await createCustomerUser(parsed.data);
 
     const token = signSessionToken(sessionUser);
     const response = NextResponse.json({ ok: true, user: sessionUser }, { status: 201 });

@@ -1,11 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import { Check, LockKeyhole, MessageCircle, PackagePlus, RefreshCw, ShieldCheck } from "lucide-react";
+import {
+  Calendar,
+  Check,
+  Database,
+  LockKeyhole,
+  MessageCircle,
+  PackagePlus,
+  RefreshCw,
+  ShieldCheck,
+} from "lucide-react";
 import type { BusinessProfile } from "@/lib/config/business";
 import { formatInr } from "@/lib/format";
 import { BranchManagementPanel } from "@/components/admin/BranchManagementPanel";
 import type {
+  AppointmentRecord,
+  AppointmentStatus,
   AuditLogRecord,
   BranchRecord,
   BusinessSettingsRecord,
@@ -21,11 +32,13 @@ interface AdminConsoleProps {
   initialInquiries: Inquiry[];
   initialProducts: Product[];
   initialOrders: OrderRecord[];
+  initialAppointments?: AppointmentRecord[];
   categories: Category[];
   userRole: "owner" | "manager";
   userName: string;
   businessProfile: BusinessProfile;
   livePaymentEnabled: boolean;
+  supabaseConnected?: boolean;
   initialBranches?: BranchRecord[];
   initialSettings?: BusinessSettingsRecord | null;
   initialAuditLogs?: AuditLogRecord[];
@@ -42,19 +55,25 @@ export function AdminConsole({
   initialInquiries,
   initialProducts,
   initialOrders,
+  initialAppointments = [],
   categories,
   userRole,
   userName,
   businessProfile,
   livePaymentEnabled,
+  supabaseConnected = false,
   initialBranches = [],
   initialSettings = null,
   initialAuditLogs = [],
 }: AdminConsoleProps) {
-  const [tab, setTab] = useState<"orders" | "inquiries" | "catalog" | "branches">("orders");
+  const [tab, setTab] = useState<
+    "orders" | "appointments" | "inquiries" | "catalog" | "branches"
+  >("orders");
   const [inquiries, setInquiries] = useState<Inquiry[]>(initialInquiries);
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [orders, setOrders] = useState<OrderRecord[]>(initialOrders);
+  const [appointments, setAppointments] =
+    useState<AppointmentRecord[]>(initialAppointments);
   const [statusFilter, setStatusFilter] = useState<"all" | InquiryStatus>("all");
   const [savingId, setSavingId] = useState<number | string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -80,10 +99,11 @@ export function AdminConsole({
 
   async function refreshAll() {
     setActionError(null);
-    const [inqRes, prodRes, ordRes] = await Promise.all([
+    const [inqRes, prodRes, ordRes, aptRes] = await Promise.all([
       fetch("/api/inquiries"),
       fetch("/api/products"),
       fetch("/api/orders"),
+      fetch("/api/appointments"),
     ]);
     if (inqRes.ok) {
       const d = await inqRes.json();
@@ -96,6 +116,32 @@ export function AdminConsole({
     if (ordRes.ok) {
       const d = await ordRes.json();
       setOrders(d.orders);
+    }
+    if (aptRes.ok) {
+      const d = await aptRes.json();
+      setAppointments(d.appointments);
+    }
+  }
+
+  async function handleAppointmentStatus(id: number, status: AppointmentStatus) {
+    setSavingId(`apt-${id}`);
+    setActionError(null);
+    try {
+      const res = await fetch(`/api/appointments/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (res.ok) {
+        setAppointments((prev) =>
+          prev.map((a) => (a.id === id ? { ...a, status } : a)),
+        );
+      } else {
+        const d = await res.json();
+        setActionError(d.error || "Unable to update appointment");
+      }
+    } finally {
+      setSavingId(null);
     }
   }
 
@@ -233,7 +279,9 @@ export function AdminConsole({
       : inquiries.filter((i) => i.status === statusFilter);
 
   const newCount = inquiries.filter((i) => i.status === "new").length;
+  const pendingAptCount = appointments.filter((a) => a.status === "pending").length;
   const codAdvancePendingInr = orders.reduce((sum, o) => sum + o.balance_due_inr, 0);
+  const revenueCapturedInr = orders.reduce((sum, o) => sum + o.advance_paid_inr, 0);
 
   return (
     <div className="space-y-8">
@@ -254,13 +302,22 @@ export function AdminConsole({
           <LockKeyhole className="h-4 w-4 text-[#9C7138] shrink-0 mt-0.5" />
           <div className="space-y-1.5">
             <div>
-              <strong>Gateway &amp; Branch Readiness:</strong>{" "}
-              Payment mode is{" "}
-              <span className="font-mono font-semibold">
-                {livePaymentEnabled ? "LIVE RAZORPAY" : "SANDBOX (Live locked until credentials)"}
+              <strong>Gateway &amp; Backend Readiness:</strong>{" "}
+              Backend:{" "}
+              <span className="font-mono font-semibold inline-flex items-center gap-1">
+                <Database className="h-3 w-3 text-[#385040]" />
+                {supabaseConnected
+                  ? "SUPABASE POSTGRES (CONNECTED)"
+                  : "LOCAL SQLITE FALLBACK (Set NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY in .env.local to switch live)"}
               </span>
-              . Secondary branch status:{" "}
-              {businessProfile.branches[1]?.addressVerified ? "Verified" : "Address verification pending"}.
+              . Payment:{" "}
+              <span className="font-mono font-semibold">
+                {livePaymentEnabled ? "LIVE RAZORPAY" : "SANDBOX"}
+              </span>
+              . Showrooms:{" "}
+              {businessProfile.branches.every((b) => b.addressVerified)
+                ? "Malad West & Kandivali West Verified"
+                : "Verification pending"}.
             </div>
             <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-[#E4DBCD]">
               <span className="inline-flex items-center gap-1 font-semibold text-[#22160F]">
@@ -289,28 +346,34 @@ export function AdminConsole({
       )}
 
       {/* KPI Metrics */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
         <div className="bg-white border border-[#E4DBCD] p-5">
           <p className="text-[11px] uppercase tracking-[0.16em] text-[#66564B]">Total Orders</p>
           <p className="font-serif text-3xl font-semibold text-[#22160F] mt-1">{orders.length}</p>
         </div>
         <div className="bg-white border border-[#E4DBCD] p-5">
+          <p className="text-[11px] uppercase tracking-[0.16em] text-[#66564B]">Captured Online</p>
+          <p className="font-serif text-3xl font-semibold text-[#385040] mt-1">
+            {formatInr(revenueCapturedInr)}
+          </p>
+        </div>
+        <div className="bg-white border border-[#E4DBCD] p-5">
           <p className="text-[11px] uppercase tracking-[0.16em] text-[#66564B]">
-            COD Balance Receivable
+            COD Balance Due
           </p>
           <p className="font-serif text-3xl font-semibold text-[#9C7138] mt-1">
             {formatInr(codAdvancePendingInr)}
           </p>
         </div>
         <div className="bg-white border border-[#E4DBCD] p-5">
+          <p className="text-[11px] uppercase tracking-[0.16em] text-[#66564B]">Pending Visits</p>
+          <p className="font-serif text-3xl font-semibold text-[#22160F] mt-1">
+            {pendingAptCount}
+          </p>
+        </div>
+        <div className="bg-white border border-[#E4DBCD] p-5 col-span-2 md:col-span-1">
           <p className="text-[11px] uppercase tracking-[0.16em] text-[#66564B]">New Inquiries</p>
           <p className="font-serif text-3xl font-semibold text-[#385040] mt-1">{newCount}</p>
-        </div>
-        <div className="bg-white border border-[#E4DBCD] p-5">
-          <p className="text-[11px] uppercase tracking-[0.16em] text-[#66564B]">Active Catalog SKUs</p>
-          <p className="font-serif text-3xl font-semibold text-[#22160F] mt-1">
-            {products.length}
-          </p>
         </div>
       </div>
 
@@ -320,7 +383,7 @@ export function AdminConsole({
           <button
             type="button"
             onClick={() => setTab("orders")}
-            className={`px-5 py-2.5 text-xs uppercase tracking-[0.16em] border transition ${
+            className={`px-4 py-2.5 text-xs uppercase tracking-[0.14em] border transition ${
               tab === "orders"
                 ? "border-[#22160F] bg-[#22160F] text-[#FAF7F2]"
                 : "border-[#E4DBCD] bg-white text-[#22160F] hover:border-[#9C7138]"
@@ -330,8 +393,19 @@ export function AdminConsole({
           </button>
           <button
             type="button"
+            onClick={() => setTab("appointments")}
+            className={`inline-flex items-center gap-1.5 px-4 py-2.5 text-xs uppercase tracking-[0.14em] border transition ${
+              tab === "appointments"
+                ? "border-[#22160F] bg-[#22160F] text-[#FAF7F2]"
+                : "border-[#E4DBCD] bg-white text-[#22160F] hover:border-[#9C7138]"
+            }`}
+          >
+            <Calendar className="h-3.5 w-3.5" /> Visits ({appointments.length})
+          </button>
+          <button
+            type="button"
             onClick={() => setTab("inquiries")}
-            className={`px-5 py-2.5 text-xs uppercase tracking-[0.16em] border transition ${
+            className={`px-4 py-2.5 text-xs uppercase tracking-[0.14em] border transition ${
               tab === "inquiries"
                 ? "border-[#22160F] bg-[#22160F] text-[#FAF7F2]"
                 : "border-[#E4DBCD] bg-white text-[#22160F] hover:border-[#9C7138]"
@@ -342,7 +416,7 @@ export function AdminConsole({
           <button
             type="button"
             onClick={() => setTab("catalog")}
-            className={`px-5 py-2.5 text-xs uppercase tracking-[0.16em] border transition ${
+            className={`px-4 py-2.5 text-xs uppercase tracking-[0.14em] border transition ${
               tab === "catalog"
                 ? "border-[#22160F] bg-[#22160F] text-[#FAF7F2]"
                 : "border-[#E4DBCD] bg-white text-[#22160F] hover:border-[#9C7138]"
@@ -354,7 +428,7 @@ export function AdminConsole({
             <button
               type="button"
               onClick={() => setTab("branches")}
-              className={`px-5 py-2.5 text-xs uppercase tracking-[0.16em] border transition ${
+              className={`px-4 py-2.5 text-xs uppercase tracking-[0.14em] border transition ${
                 tab === "branches"
                   ? "border-[#22160F] bg-[#22160F] text-[#FAF7F2]"
                   : "border-[#E4DBCD] bg-white text-[#22160F] hover:border-[#9C7138]"
@@ -380,6 +454,64 @@ export function AdminConsole({
           initialSettings={initialSettings}
           initialAuditLogs={initialAuditLogs}
         />
+      ) : tab === "appointments" ? (
+        <div className="space-y-4">
+          {appointments.length === 0 ? (
+            <div className="bg-white border border-[#E4DBCD] p-10 text-center text-sm text-[#66564B]">
+              No showroom visits or home measurements scheduled yet.
+            </div>
+          ) : (
+            appointments.map((apt) => (
+              <div key={apt.id} className="bg-white border border-[#E4DBCD] p-5 sm:p-6 space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-xs font-semibold text-[#9C7138]">
+                        {apt.reference_code}
+                      </span>
+                      <span className="text-[10px] uppercase tracking-[0.14em] px-2 py-0.5 bg-[#F2ECE2] text-[#22160F]">
+                        {apt.service_type.replace(/_/g, " ")}
+                      </span>
+                      <span className="text-[10px] uppercase tracking-[0.14em] px-2 py-0.5 border border-[#E4DBCD]">
+                        {apt.branch_slug === "primary" ? "Malad West" : "Kandivali West"}
+                      </span>
+                    </div>
+                    <h3 className="font-serif text-xl font-semibold text-[#22160F]">
+                      {apt.customer_name} {apt.locality ? `— ${apt.locality}` : ""}
+                    </h3>
+                    <p className="text-xs text-[#66564B]">
+                      {apt.customer_phone}
+                      {apt.customer_email ? ` • ${apt.customer_email}` : ""} •{" "}
+                      <strong className="text-[#22160F]">
+                        {apt.preferred_date} ({apt.preferred_slot})
+                      </strong>
+                    </p>
+                  </div>
+
+                  <select
+                    value={apt.status}
+                    disabled={savingId === `apt-${apt.id}`}
+                    onChange={(e) =>
+                      handleAppointmentStatus(apt.id, e.target.value as AppointmentStatus)
+                    }
+                    className="border border-[#E4DBCD] bg-[#FAF7F2] px-3 py-1.5 text-xs"
+                  >
+                    <option value="pending">Pending</option>
+                    <option value="confirmed">Confirmed</option>
+                    <option value="completed">Completed</option>
+                    <option value="cancelled">Cancelled</option>
+                  </select>
+                </div>
+
+                {apt.notes && (
+                  <p className="text-xs text-[#4A3D34] bg-[#FAF7F2] border border-[#F2ECE2] p-3">
+                    {apt.notes}
+                  </p>
+                )}
+              </div>
+            ))
+          )}
+        </div>
       ) : tab === "orders" ? (
         <div className="space-y-4">
           {orders.length === 0 ? (

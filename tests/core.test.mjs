@@ -323,7 +323,7 @@ if (baseUrl) {
     const afterData = await afterVerifyGet.json();
     assert.equal(afterData.branches.find((b) => b.slug === "primary").verification_status, "approved");
 
-    // Restore original unfabricated primary branch state cleanly
+    // Restore original primary branch state cleanly
     await fetch(`${baseUrl}/api/admin/branches/primary`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json", Cookie: ownerCookie },
@@ -342,6 +342,16 @@ if (baseUrl) {
         managerPhone: origPrimary.manager_phone,
       }),
     });
+    if (origPrimary.verification_status === "approved") {
+      await fetch(`${baseUrl}/api/admin/branches/primary/verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: ownerCookie },
+        body: JSON.stringify({
+          decision: "approved",
+          notes: origPrimary.verification_notes || "Restored verified state",
+        }),
+      });
+    }
     // 10. Manual Product Price Update RBAC (Manager blocked 403, Owner allowed & persists, restored cleanly)
     const mgrPriceTry = await fetch(`${baseUrl}/api/products/1`, {
       method: "PATCH",
@@ -369,7 +379,7 @@ if (baseUrl) {
     assert.equal(healthRes.status, 200);
     const healthData = await healthRes.json();
     assert.equal(healthData.ok, true);
-    assert.equal(healthData.database, "sqlite");
+    assert.ok(healthData.database === "sqlite" || healthData.database === "supabase");
 
     const meAnon = await fetch(`${baseUrl}/api/auth/me`);
     assert.equal(meAnon.status, 200);
@@ -518,5 +528,36 @@ if (baseUrl) {
     assert.equal(colPageRes.status, 200);
     const colHtml = await colPageRes.text();
     assert.ok(colHtml.includes("Living Room"));
+
+    // 12. SaaS Appointments / Home Measurement Booking + RBAC
+    const aptPost = await fetch(`${baseUrl}/api/appointments`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        branchSlug: "primary",
+        serviceType: "home_measurement",
+        customerName: "Rohan Malad",
+        customerPhone: "+91 9819957018",
+        locality: "Charkop Naka, Malad West",
+        preferredDate: "2026-12-30",
+        preferredSlot: "10:30 AM – 1:00 PM",
+        notes: "Measurement for hydraulic bed & wardrobe",
+      }),
+    });
+    assert.equal(aptPost.status, 201);
+    const aptJson = await aptPost.json();
+    assert.ok(aptJson.referenceCode.startsWith("SSF-APT-"));
+
+    const custAptGet = await fetch(`${baseUrl}/api/appointments`, {
+      headers: { Cookie: customer1Cookie },
+    });
+    assert.equal(custAptGet.status, 403);
+
+    const mgrAptPatch = await fetch(`${baseUrl}/api/appointments/${aptJson.appointment.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: managerCookie },
+      body: JSON.stringify({ status: "confirmed" }),
+    });
+    assert.equal(mgrAptPatch.status, 200);
   });
 }

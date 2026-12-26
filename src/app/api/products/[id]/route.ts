@@ -2,7 +2,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser, isStaffRole } from "@/lib/auth/session";
-import { getDb } from "@/lib/db";
+import { updateProductRecord } from "@/lib/catalog";
 import { parseJsonBody } from "@/lib/http";
 
 const patchProductSchema = z.object({
@@ -49,53 +49,32 @@ export async function PATCH(
       parsed.data.leadTimeWeeks !== undefined)
   ) {
     return NextResponse.json(
-      { error: "Forbidden: Managers can update stock status only; pricing and featured changes require Owner access" },
+      {
+        error:
+          "Forbidden: Managers can update stock status only; pricing and featured changes require Owner access",
+      },
       { status: 403 },
     );
   }
 
-  const db = getDb();
-  const existing = db.prepare("SELECT id, slug FROM products WHERE id = ?").get(productId) as
-    | { id: number; slug: string }
-    | undefined;
-  if (!existing) {
-    return NextResponse.json({ error: "Product not found" }, { status: 404 });
-  }
-
-  const updates: string[] = [];
-  const values: Array<number | null> = [];
-
-  if (parsed.data.inStock !== undefined) {
-    updates.push("in_stock = ?");
-    values.push(parsed.data.inStock ? 1 : 0);
-  }
-  if (parsed.data.isFeatured !== undefined) {
-    updates.push("is_featured = ?");
-    values.push(parsed.data.isFeatured ? 1 : 0);
-  }
-  if (parsed.data.priceInr !== undefined) {
-    updates.push("price_inr = ?");
-    values.push(parsed.data.priceInr);
-  }
-  if (parsed.data.compareAtInr !== undefined) {
-    updates.push("compare_at_inr = ?");
-    values.push(parsed.data.compareAtInr);
-  }
-  if (parsed.data.leadTimeWeeks !== undefined) {
-    updates.push("lead_time_weeks = ?");
-    values.push(parsed.data.leadTimeWeeks);
-  }
-
-  if (updates.length === 0) {
+  if (
+    parsed.data.inStock === undefined &&
+    parsed.data.isFeatured === undefined &&
+    parsed.data.priceInr === undefined &&
+    parsed.data.compareAtInr === undefined &&
+    parsed.data.leadTimeWeeks === undefined
+  ) {
     return NextResponse.json({ error: "No valid fields to update" }, { status: 400 });
   }
 
-  updates.push("updated_at = datetime('now')");
-  db.prepare(`UPDATE products SET ${updates.join(", ")} WHERE id = ?`).run(...values, productId);
+  const updated = await updateProductRecord(productId, parsed.data);
+  if (!updated) {
+    return NextResponse.json({ error: "Product not found" }, { status: 404 });
+  }
 
   revalidateTag("catalog", { expire: 0 });
   revalidatePath("/");
   revalidatePath("/collections");
-  revalidatePath(`/products/${existing.slug}`);
+  revalidatePath(`/products/${updated.slug}`);
   return NextResponse.json({ ok: true });
 }

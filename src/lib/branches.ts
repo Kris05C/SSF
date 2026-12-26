@@ -1,5 +1,6 @@
 import { getDb } from "./db";
 import type { SessionUser } from "./auth/session";
+import { createSupabaseAdminClient } from "./supabase/server";
 import type {
   AuditLogRecord,
   BranchRecord,
@@ -50,11 +51,25 @@ function mapAuditLog(row: Record<string, unknown>): AuditLogRecord {
     previous_value: row.previous_value ? String(row.previous_value) : null,
     new_value: row.new_value ? String(row.new_value) : null,
     reason: row.reason ? String(row.reason) : null,
-    created_at: String(row.created_at),
+    created_at: String(row.created_at ?? ""),
   };
 }
 
-export function listBranches(): BranchRecord[] {
+export async function listBranches(): Promise<BranchRecord[]> {
+  const supabase = createSupabaseAdminClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("branches")
+      .select("*")
+      .order("id", { ascending: true });
+    if (!error && data) {
+      const mapped = data.map(mapBranch);
+      return mapped.sort((a, b) =>
+        a.branch_type === b.branch_type ? a.id - b.id : a.branch_type === "primary" ? -1 : 1,
+      );
+    }
+  }
+
   const db = getDb();
   const rows = db
     .prepare(
@@ -64,19 +79,42 @@ export function listBranches(): BranchRecord[] {
   return rows.map(mapBranch);
 }
 
-export function getBranchBySlug(slug: string): BranchRecord | null {
+export async function getBranchBySlug(slug: string): Promise<BranchRecord | null> {
+  const supabase = createSupabaseAdminClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("branches")
+      .select("*")
+      .eq("slug", slug)
+      .maybeSingle();
+    if (!error && data) return mapBranch(data);
+    if (!error && !data) return null;
+  }
+
   const db = getDb();
   const row = db.prepare("SELECT * FROM branches WHERE slug = ?").get(slug);
   return row ? mapBranch(row) : null;
 }
 
-export function getBusinessSettings(): BusinessSettingsRecord {
-  const db = getDb();
-  const rows = db.prepare("SELECT key, value FROM business_settings").all();
+export async function getBusinessSettings(): Promise<BusinessSettingsRecord> {
   const map = new Map<string, string>();
-  for (const r of rows) {
-    map.set(String(r.key), String(r.value));
+  const supabase = createSupabaseAdminClient();
+
+  if (supabase) {
+    const { data, error } = await supabase.from("business_settings").select("key, value");
+    if (!error && data) {
+      for (const r of data) {
+        map.set(String(r.key), String(r.value));
+      }
+    }
+  } else {
+    const db = getDb();
+    const rows = db.prepare("SELECT key, value FROM business_settings").all();
+    for (const r of rows) {
+      map.set(String(r.key), String(r.value));
+    }
   }
+
   return {
     founder_name: map.get("founder_name") || "Chandrabhan Ramsamujh Chaurasiya",
     manager_name: map.get("manager_name") || "Chandrabhan Ramsamujh Chaurasiya",
@@ -87,15 +125,25 @@ export function getBusinessSettings(): BusinessSettingsRecord {
       "Full UPI, Full Card, or Cash on Delivery with 20% online advance and 80% balance payable at delivery.",
     warranty_policy:
       map.get("warranty_policy") ??
-      "10-year structural joinery warranty on seasoned solid teak and sheesham frames.",
+      "10-year structural joinery warranty on seasoned solid teak and sheesham frames; invoice-backed service across Malad, Kandivali & Mumbai.",
   };
 }
 
-export function listAuditLogs(limit = 30): AuditLogRecord[] {
+export async function listAuditLogs(limit = 30): Promise<AuditLogRecord[]> {
+  const supabase = createSupabaseAdminClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("audit_logs")
+      .select("*")
+      .order("id", { ascending: false })
+      .limit(limit);
+    if (!error && data) {
+      return data.map(mapAuditLog);
+    }
+  }
+
   const db = getDb();
-  const rows = db
-    .prepare("SELECT * FROM audit_logs ORDER BY id DESC LIMIT ?")
-    .all(limit);
+  const rows = db.prepare("SELECT * FROM audit_logs ORDER BY id DESC LIMIT ?").all(limit);
   return rows.map(mapAuditLog);
 }
 
@@ -114,13 +162,12 @@ export interface UpdateBranchInput {
   managerPhone: string;
 }
 
-export function updateBranchDetails(
+export async function updateBranchDetails(
   slug: string,
   input: UpdateBranchInput,
   actor: SessionUser,
-): BranchRecord {
-  const db = getDb();
-  const existing = getBranchBySlug(slug);
+): Promise<BranchRecord> {
+  const existing = await getBranchBySlug(slug);
   if (!existing) {
     throw new Error("Branch not found");
   }
@@ -138,13 +185,66 @@ export function updateBranchDetails(
     existing.city !== input.city ||
     existing.map_url !== input.mapUrl;
 
+  const nextVerificationStatus: BranchVerificationStatus = addressChanged
+    ? "pending"
+    : existing.verification_status;
+
+  const supabase = createSupabaseAdminClient();
+  if (supabase) {
+    const { error } = await supabase
+      .from("branches")
+      .update({
+        name: input.name,
+        address: input.address,
+        city: input.city,
+        landmark: input.landmark,
+        phone: input.phone,
+        whatsapp_digits: e164Wa,
+        business_hours: input.businessHours,
+        map_url: input.mapUrl,
+        latitude: input.latitude,
+        longitude: input.longitude,
+        manager_name: input.managerName,
+        manager_phone: input.managerPhone,
+        verification_status: nextVerificationStatus,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("slug", slug);
+
+    if (error) throw new Error(error.message);
+
+    await supabase.from("audit_logs").insert({
+      actor_user_id: actor.id,
+      actor_name: actor.name,
+      actor_role: actor.role,
+      entity_type: "branch",
+      entity_id: slug,
+      action: "update_branch",
+      previous_value: JSON.stringify({
+        name: existing.name,
+        address: existing.address,
+        city: existing.city,
+        phone: existing.phone,
+        verification_status: existing.verification_status,
+      }),
+      new_value: JSON.stringify({
+        name: input.name,
+        address: input.address,
+        city: input.city,
+        phone: input.phone,
+        verification_status: nextVerificationStatus,
+      }),
+      reason: addressChanged
+        ? "Location fields modified; verification set to pending"
+        : "Branch details updated",
+    });
+
+    return (await getBranchBySlug(slug))!;
+  }
+
+  const db = getDb();
   db.exec("BEGIN");
   try {
-    // If address/location changed after approval, revert verification to pending until re-approved
-    const nextVerificationStatus: BranchVerificationStatus = addressChanged
-      ? "pending"
-      : existing.verification_status;
-
     db.prepare(`
       UPDATE branches
       SET name = ?, address = ?, city = ?, landmark = ?,
@@ -195,7 +295,9 @@ export function updateBranchDetails(
         phone: input.phone,
         verification_status: nextVerificationStatus,
       }),
-      addressChanged ? "Location fields modified; verification set to pending" : "Branch details updated",
+      addressChanged
+        ? "Location fields modified; verification set to pending"
+        : "Branch details updated",
     );
 
     db.exec("COMMIT");
@@ -204,17 +306,16 @@ export function updateBranchDetails(
     throw err;
   }
 
-  return getBranchBySlug(slug)!;
+  return (await getBranchBySlug(slug))!;
 }
 
-export function setBranchVerificationStatus(
+export async function setBranchVerificationStatus(
   slug: string,
   decision: BranchVerificationStatus,
   notes: string,
   actor: SessionUser,
-): BranchRecord {
-  const db = getDb();
-  const existing = getBranchBySlug(slug);
+): Promise<BranchRecord> {
+  const existing = await getBranchBySlug(slug);
   if (!existing) {
     throw new Error("Branch not found");
   }
@@ -230,6 +331,37 @@ export function setBranchVerificationStatus(
         ? "reject_verification"
         : "reset_pending";
 
+  const supabase = createSupabaseAdminClient();
+  if (supabase) {
+    const { error } = await supabase
+      .from("branches")
+      .update({
+        verification_status: decision,
+        verification_notes: notes,
+        verified_by_user_id: actor.id,
+        verified_at: decision === "approved" ? new Date().toISOString() : null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("slug", slug);
+
+    if (error) throw new Error(error.message);
+
+    await supabase.from("audit_logs").insert({
+      actor_user_id: actor.id,
+      actor_name: actor.name,
+      actor_role: actor.role,
+      entity_type: "branch",
+      entity_id: slug,
+      action,
+      previous_value: existing.verification_status,
+      new_value: decision,
+      reason: notes || `Owner set status to ${decision}`,
+    });
+
+    return (await getBranchBySlug(slug))!;
+  }
+
+  const db = getDb();
   db.exec("BEGIN");
   try {
     db.prepare(`
@@ -264,15 +396,14 @@ export function setBranchVerificationStatus(
     throw err;
   }
 
-  return getBranchBySlug(slug)!;
+  return (await getBranchBySlug(slug))!;
 }
 
-export function updateBusinessSettings(
+export async function updateBusinessSettings(
   input: Partial<BusinessSettingsRecord>,
   actor: SessionUser,
-): BusinessSettingsRecord {
-  const db = getDb();
-  const previous = getBusinessSettings();
+): Promise<BusinessSettingsRecord> {
+  const previous = await getBusinessSettings();
 
   const entries: Array<[keyof BusinessSettingsRecord, string | undefined]> = [
     ["founder_name", input.founder_name],
@@ -283,6 +414,40 @@ export function updateBusinessSettings(
     ["warranty_policy", input.warranty_policy],
   ];
 
+  const supabase = createSupabaseAdminClient();
+  if (supabase) {
+    const rows = entries
+      .filter(([, v]) => v !== undefined)
+      .map(([k, v]) => ({
+        key: k,
+        value: v!.trim(),
+        updated_by_user_id: actor.id,
+        updated_at: new Date().toISOString(),
+      }));
+
+    if (rows.length > 0) {
+      const { error } = await supabase.from("business_settings").upsert(rows, {
+        onConflict: "key",
+      });
+      if (error) throw new Error(error.message);
+    }
+
+    const updated = await getBusinessSettings();
+    await supabase.from("audit_logs").insert({
+      actor_user_id: actor.id,
+      actor_name: actor.name,
+      actor_role: actor.role,
+      entity_type: "business_settings",
+      entity_id: "global",
+      action: "update_policies",
+      previous_value: JSON.stringify(previous),
+      new_value: JSON.stringify(updated),
+      reason: "Owner updated leadership/policies",
+    });
+    return updated;
+  }
+
+  const db = getDb();
   db.exec("BEGIN");
   try {
     const upsert = db.prepare(`
@@ -300,7 +465,7 @@ export function updateBusinessSettings(
       }
     }
 
-    const updated = getBusinessSettings();
+    const updated = await getBusinessSettings();
     db.prepare(`
       INSERT INTO audit_logs (
         actor_user_id, actor_name, actor_role, entity_type, entity_id,

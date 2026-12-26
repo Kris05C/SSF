@@ -4,6 +4,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { ShieldAlert } from "lucide-react";
+import { listAppointments } from "@/lib/appointments";
 import { getSessionUser, isStaffRole } from "@/lib/auth/session";
 import { getBusinessSettings, listAuditLogs, listBranches } from "@/lib/branches";
 import {
@@ -14,6 +15,7 @@ import {
 import { getBusinessProfile } from "@/lib/config/business";
 import { listAllOrders } from "@/lib/orders";
 import { isLivePaymentEnabled } from "@/lib/payments/pricing";
+import { isSupabaseAdminConfigured } from "@/lib/supabase/config";
 import { AdminConsole } from "@/components/admin/AdminConsole";
 
 export const metadata: Metadata = {
@@ -45,27 +47,36 @@ async function AdminDataLoader() {
     );
   }
 
-  const inquiries = listInquiriesUncached();
-  const products = listProductsUncached();
-  const categories = listCategoriesUncached();
-  const orders = listAllOrders();
+  const isOwner = user.role === "owner";
+
+  const [inquiries, products, categories, orders, appointments, branches, settings, auditLogs] =
+    await Promise.all([
+      listInquiriesUncached(),
+      listProductsUncached(),
+      listCategoriesUncached(),
+      listAllOrders(),
+      listAppointments(),
+      isOwner ? listBranches() : Promise.resolve([]),
+      isOwner ? getBusinessSettings() : Promise.resolve(null),
+      isOwner ? listAuditLogs(40) : Promise.resolve([]),
+    ]);
+
   const businessProfile = getBusinessProfile();
   const livePaymentEnabled = isLivePaymentEnabled();
-  const isOwner = user.role === "owner";
-  const branches = isOwner ? listBranches() : [];
-  const settings = isOwner ? getBusinessSettings() : null;
-  const auditLogs = isOwner ? listAuditLogs(40) : [];
+  const supabaseConnected = isSupabaseAdminConfigured();
 
   return (
     <AdminConsole
       initialInquiries={inquiries}
       initialProducts={products}
       initialOrders={orders}
+      initialAppointments={appointments}
       categories={categories}
       userRole={user.role as "owner" | "manager"}
       userName={user.name}
       businessProfile={businessProfile}
       livePaymentEnabled={livePaymentEnabled}
+      supabaseConnected={supabaseConnected}
       initialBranches={branches}
       initialSettings={settings}
       initialAuditLogs={auditLogs}
@@ -75,16 +86,16 @@ async function AdminDataLoader() {
 
 export default function AdminPage() {
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-14 space-y-8">
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12 sm:py-14 space-y-8">
       <div className="space-y-2 border-b border-[#E4DBCD] pb-6">
         <p className="text-xs uppercase tracking-[0.26em] text-[#9C7138] font-medium">
-          Shiv Sagar Internal Operations
+          Shiv Sagar Internal SaaS Operations
         </p>
-        <h1 className="font-serif text-4xl font-semibold text-[#22160F]">
-          Studio Desk &amp; Catalog Console
+        <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-[#22160F]">
+          Studio Desk &amp; Client Operations Console
         </h1>
         <p className="text-sm text-[#66564B]">
-          Role-protected operations desk for inquiries, customer orders, 20%/80% COD tracking, and catalog inventory.
+          Role-protected SaaS console for orders, 20%/80% COD tracking, client appointments, custom inquiries, and Malad/Kandivali showroom branches.
         </p>
       </div>
 

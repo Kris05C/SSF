@@ -50,13 +50,14 @@ export default function CraftsmanshipPage() {
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
         <div className="lg:col-span-6 space-y-5">
           <p className="text-xs uppercase tracking-[0.26em] text-[#A86A28] font-semibold">
-            11 Years of Material Provenance
+            15+ Years of Material Provenance (Est. 2011)
           </p>
           <h1 className="font-serif text-4xl sm:text-5xl font-semibold text-[#2A1A11] leading-tight">
             Crafted Slowly from Honest Timber.
           </h1>
           <p className="text-base text-[#5E4B3E] leading-relaxed">
-            For 11 years under founder <strong className="text-[#2A1A11]">Chandrabhan Ramsamujh Chaurasiya</strong>, Shiv Sagar Furniture has earned customer trust through steady joinery, honest timber grading, and attentive support—both in person and across all online enquiries.
+            For over 15 years across Malad West and Kandivali West under founder{" "}
+            <strong className="text-[#2A1A11]">Chandrabhan Ramsamujh Chaurasiya</strong>, Shiv Sagar Furniture has earned lasting customer trust through steady joinery, honest timber grading, and attentive support—both in our Mumbai showrooms and across all online enquiries.
           </p>
         </div>
         <div className="lg:col-span-6 relative aspect-[4/3] overflow-hidden border border-[#E4DBCD]">

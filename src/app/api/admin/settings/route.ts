@@ -36,10 +36,11 @@ export async function PATCH(request: Request) {
     );
   }
 
-  const settings = updateBusinessSettings(parsed.data, user);
+  const settings = await updateBusinessSettings(parsed.data, user);
+  const auditLogs = await listAuditLogs(40);
   revalidatePath("/", "layout");
   revalidatePath("/");
   revalidatePath("/contact");
   revalidatePath("/craftsmanship");
-  return NextResponse.json({ ok: true, settings, auditLogs: listAuditLogs(40) });
+  return NextResponse.json({ ok: true, settings, auditLogs });
 }

@@ -269,9 +269,10 @@ export function WoodCraft3DShowcase() {
               perspective: "1100px",
               touchAction: "none",
             }}
-            className="relative flex-1 flex items-center justify-center cursor-grab active:cursor-grabbing my-2"
+            className="relative flex-1 flex items-center justify-center cursor-grab active:cursor-grabbing my-2 overflow-hidden"
           >
             <div
+              className="scale-[0.82] sm:scale-100 transition-transform"
               style={{
                 width: 0,
                 height: 0,

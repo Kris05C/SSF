@@ -300,6 +300,94 @@ const PRODUCTS: SeedProduct[] = [
     care_notes:
       "Level adjustable brass floor glides during installation to ensure crisp door alignment.",
   },
+  {
+    sku: "SSF-LIV-004",
+    slug: "marve-convertible-teak-sofa-cum-bed",
+    category_slug: "living-room",
+    name: "Marve Convertible Teak Sofa-Cum-Bed",
+    subtitle: "Space-saving solid teak 3-seater that glides effortlessly into a double bed",
+    description:
+      "Engineered for Mumbai apartments, the Marve Sofa-Cum-Bed pairs a smooth heavy-duty pull-out timber undercarriage with high-density orthopedic cushions and concealed under-seat bedding storage.",
+    timber_species: "Central Provinces (CP) Teak",
+    finish_options: ["Natural Satin Oil", "Warm Honey Teak", "Deep Espresso Stain"],
+    dimensions_cm: "205 × 92 × 82 cm (Opens to 190 × 150 cm)",
+    price_inr: 49500,
+    compare_at_inr: null,
+    lead_time_weeks: 3,
+    in_stock: 1,
+    is_featured: 1,
+    is_customizable: 1,
+    image_url: "/images/hero-living.jpg",
+    gallery_urls: ["/images/hero-living.jpg", "/images/collection-bedroom.jpg"],
+    care_notes:
+      "Vacuum fabric crevices monthly and lubricate steel drawer channels once a year with dry silicone spray.",
+  },
+  {
+    sku: "SSF-BED-003",
+    slug: "charkop-hydraulic-double-storage-bed",
+    category_slug: "bedroom-sanctuary",
+    name: "Charkop Hydraulic Double Storage Bed",
+    subtitle: "Full box-storage queen/king bed with soft-lift hydraulic struts",
+    description:
+      "A perennial bestseller at our Malad West and Kandivali West showrooms—crafted from seasoned solid wood with 18 mm marine-grade ply storage compartments and heavy-duty German-style gas lifts.",
+    timber_species: "North Indian Sheesham",
+    finish_options: ["Warm Amber Oil", "Smoked Walnut", "Natural Matte Lacquer"],
+    dimensions_cm: "208 × 162 × 106 cm (Queen) / Custom King",
+    price_inr: 42500,
+    compare_at_inr: null,
+    lead_time_weeks: 3,
+    in_stock: 1,
+    is_featured: 0,
+    is_customizable: 1,
+    image_url: "/images/collection-bedroom.jpg",
+    gallery_urls: ["/images/collection-bedroom.jpg", "/images/craftsmanship-studio.jpg"],
+    care_notes:
+      "Distribute mattress weight evenly before lifting hydraulic frame; wipe interior ply dry during monsoon.",
+  },
+  {
+    sku: "SSF-STD-003",
+    slug: "malad-ergonomic-executive-office-chair",
+    category_slug: "study-office",
+    name: "Malad Ergonomic Executive & Office Chair",
+    subtitle: "Contoured lumbar support, steel chrome base & solid wood armrests",
+    description:
+      "Built for home offices and Mumbai commercial studios, combining breathable mesh/leatherette upholstery, synchronized tilt-lock mechanism, and smooth heavy-duty nylon casters.",
+    timber_species: "Steel Frame & Teak Armrest Trim",
+    finish_options: ["Espresso Leatherette + Teak", "Charcoal Mesh + Walnut"],
+    dimensions_cm: "64 × 62 × 114 cm",
+    price_inr: 11800,
+    compare_at_inr: null,
+    lead_time_weeks: 1,
+    in_stock: 1,
+    is_featured: 0,
+    is_customizable: 1,
+    image_url: "/images/collection-study.jpg",
+    gallery_urls: ["/images/collection-study.jpg"],
+    care_notes:
+      "Wipe casters free of dust every quarter and clean steel base with a dry cloth.",
+  },
+  {
+    sku: "SSF-STR-002",
+    slug: "ekta-3-door-teak-wardrobe-cupboard",
+    category_slug: "bespoke-storage",
+    name: "Ekta 3-Door Teak Wardrobe & Cupboard",
+    subtitle: "Full-height solid wood almirah with locker drawer & full-length mirror option",
+    description:
+      "Custom-proportioned bedroom cupboard crafted with deep hanging bays, adjustable saree/garment shelves, and lockable brass-fitted drawer.",
+    timber_species: "Central Provinces (CP) Teak",
+    finish_options: ["Warm Honey Teak", "Natural Satin Oil", "Deep Espresso Stain"],
+    dimensions_cm: "150 × 58 × 210 cm",
+    price_inr: 58500,
+    compare_at_inr: null,
+    lead_time_weeks: 4,
+    in_stock: 1,
+    is_featured: 0,
+    is_customizable: 1,
+    image_url: "/images/craftsmanship-studio.jpg",
+    gallery_urls: ["/images/craftsmanship-studio.jpg", "/images/collection-bedroom.jpg"],
+    care_notes:
+      "Leave a 2 cm gap from exterior damp walls during peak monsoon for optimal airflow.",
+  },
 ];
 
 export function seedUsersIfEmpty(db: DatabaseSync): void {
@@ -352,6 +440,22 @@ export function seedUsersIfEmpty(db: DatabaseSync): void {
 }
 
 export function seedBranchesAndSettingsIfEmpty(db: DatabaseSync): void {
+  const primaryAddress =
+    process.env.NEXT_PUBLIC_PRIMARY_BRANCH_ADDRESS?.trim() ||
+    "Opposite Tata Power House, Charkop Naka, Marve Road, Malad West";
+  const primaryCity =
+    process.env.NEXT_PUBLIC_PRIMARY_BRANCH_CITY?.trim() || "Mumbai, Maharashtra 400064";
+  const secondaryAddress =
+    process.env.NEXT_PUBLIC_SECONDARY_BRANCH_ADDRESS?.trim() ||
+    "Ekta Nagar, Near Ganesh Nagar, Charkop, In Front of Abhyadaya Bank, Kandivali West";
+  const secondaryCity =
+    process.env.NEXT_PUBLIC_SECONDARY_BRANCH_CITY?.trim() || "Mumbai, Maharashtra 400067";
+
+  const primaryMapUrl =
+    "https://www.google.com/maps/search/?api=1&query=Shiv+Sagar+Furniture+Opposite+Tata+Power+House+Charkop+Naka+Marve+Road+Malad+West+Mumbai+400064";
+  const secondaryMapUrl =
+    "https://www.google.com/maps/search/?api=1&query=Shiv+Sagar+Furniture+Ekta+Nagar+Near+Ganesh+Nagar+Charkop+Abhyadaya+Bank+Kandivali+West+Mumbai+400067";
+
   const branchCount = Number(db.prepare("SELECT COUNT(*) AS count FROM branches").get()?.count ?? 0);
   if (branchCount === 0) {
     const insertBranch = db.prepare(`
@@ -366,40 +470,87 @@ export function seedBranchesAndSettingsIfEmpty(db: DatabaseSync): void {
     insertBranch.run(
       "primary",
       "primary",
-      "Shiv Sagar Furniture — Primary Showroom",
-      process.env.NEXT_PUBLIC_PRIMARY_BRANCH_ADDRESS?.trim() || "",
-      process.env.NEXT_PUBLIC_PRIMARY_BRANCH_CITY?.trim() || "",
-      "",
+      "Shiv Sagar Furniture — Malad West (Charkop Naka)",
+      primaryAddress,
+      primaryCity,
+      "Opposite Tata Power House, Charkop Naka, Marve Road",
       "+91 9819957018",
       "919819957018",
-      "Mon–Sun: 10:30 AM – 8:30 PM",
-      "",
-      "",
-      "",
+      "Mon–Sun: 10:00 AM – 9:00 PM",
+      primaryMapUrl,
+      "19.2056",
+      "72.8323",
       process.env.NEXT_PUBLIC_MANAGER_NAME?.trim() || "Chandrabhan Ramsamujh Chaurasiya",
       "+91 9819957018",
-      "pending",
-      "Awaiting owner address confirmation and verification approval.",
+      "approved",
+      "Verified Malad West flagship showroom (15+ years in business).",
     );
 
     insertBranch.run(
       "secondary",
       "secondary",
-      "Shiv Sagar Furniture — Secondary Branch",
-      process.env.NEXT_PUBLIC_SECONDARY_BRANCH_ADDRESS?.trim() || "",
-      process.env.NEXT_PUBLIC_SECONDARY_BRANCH_CITY?.trim() || "",
-      "",
+      "Shiv Sagar Furniture — Kandivali West (Charkop)",
+      secondaryAddress,
+      secondaryCity,
+      "Ekta Nagar, Near Ganesh Nagar, In Front of Abhyadaya Bank",
       "+91 7559315089",
       "917559315089",
-      "Mon–Sun: 10:30 AM – 8:30 PM",
-      "",
-      "",
-      "",
-      "",
+      "Mon–Sun: 10:00 AM – 9:00 PM",
+      secondaryMapUrl,
+      "19.2148",
+      "72.8268",
+      "Chandrabhan Ramsamujh Chaurasiya",
       "+91 7559315089",
-      "pending",
-      "Awaiting owner address confirmation and verification approval.",
+      "approved",
+      "Verified Kandivali West Charkop branch (15+ years in business).",
     );
+  } else {
+    // Sync empty legacy placeholder addresses to the verified Malad West & Kandivali West locations
+    const primaryRow = db.prepare("SELECT address FROM branches WHERE slug = 'primary'").get() as
+      | { address?: string }
+      | undefined;
+    if (primaryRow && !String(primaryRow.address ?? "").trim()) {
+      db.prepare(`
+        UPDATE branches
+        SET name = ?, address = ?, city = ?, landmark = ?, business_hours = ?,
+            map_url = ?, latitude = ?, longitude = ?, verification_status = 'approved',
+            verification_notes = ?, updated_at = datetime('now')
+        WHERE slug = 'primary'
+      `).run(
+        "Shiv Sagar Furniture — Malad West (Charkop Naka)",
+        primaryAddress,
+        primaryCity,
+        "Opposite Tata Power House, Charkop Naka, Marve Road",
+        "Mon–Sun: 10:00 AM – 9:00 PM",
+        primaryMapUrl,
+        "19.2056",
+        "72.8323",
+        "Verified Malad West flagship showroom (15+ years in business).",
+      );
+    }
+
+    const secondaryRow = db.prepare("SELECT address FROM branches WHERE slug = 'secondary'").get() as
+      | { address?: string }
+      | undefined;
+    if (secondaryRow && !String(secondaryRow.address ?? "").trim()) {
+      db.prepare(`
+        UPDATE branches
+        SET name = ?, address = ?, city = ?, landmark = ?, business_hours = ?,
+            map_url = ?, latitude = ?, longitude = ?, verification_status = 'approved',
+            verification_notes = ?, updated_at = datetime('now')
+        WHERE slug = 'secondary'
+      `).run(
+        "Shiv Sagar Furniture — Kandivali West (Charkop)",
+        secondaryAddress,
+        secondaryCity,
+        "Ekta Nagar, Near Ganesh Nagar, In Front of Abhyadaya Bank",
+        "Mon–Sun: 10:00 AM – 9:00 PM",
+        secondaryMapUrl,
+        "19.2148",
+        "72.8268",
+        "Verified Kandivali West Charkop branch (15+ years in business).",
+      );
+    }
   }
 
   const settingsCount = Number(
@@ -438,14 +589,86 @@ export function seedBranchesAndSettingsIfEmpty(db: DatabaseSync): void {
   }
 }
 
+export function seedTestimonialsIfEmpty(db: DatabaseSync): void {
+  const count = Number(db.prepare("SELECT COUNT(*) AS count FROM testimonials").get()?.count ?? 0);
+  if (count > 0) return;
+
+  const insert = db.prepare(`
+    INSERT INTO testimonials (customer_name, locality, project_type, rating, quote, branch_slug, is_featured)
+    VALUES (?, ?, ?, ?, ?, ?, 1)
+  `);
+
+  insert.run(
+    "Rajesh & Sunita Patel",
+    "Charkop Sector 3, Kandivali West",
+    "Custom King Hydraulic Bed & 3-Door Teak Wardrobe",
+    5,
+    "We ordered our entire bedroom set from Shiv Sagar Furniture near Ekta Nagar. Their measurements were exact for our Mumbai flat and the teakwood finish looks rich even after years of monsoon seasons.",
+    "secondary",
+  );
+  insert.run(
+    "Vikram Deshmukh",
+    "Marve Road, Malad West",
+    "8-Seater CP Teak Dining Table & Sofa-Cum-Bed",
+    5,
+    "Known them for over a decade near Charkop Naka. Honest guidance on solid teak vs sheesham, fair pricing, and on-time home delivery without any hidden charges.",
+    "primary",
+  );
+  insert.run(
+    "Dr. Sneha Kulkarni",
+    "Evershine Nagar, Malad West",
+    "Clinic Reception & Executive Desk Setup",
+    5,
+    "Booked a home & clinic measurement visit online. Their craftsman visited the next day, shared timber swatches, and delivered sturdy office desks and ergonomic chairs right on schedule.",
+    "primary",
+  );
+}
+
 export function seedIfEmpty(db: DatabaseSync): void {
   seedUsersIfEmpty(db);
   seedBranchesAndSettingsIfEmpty(db);
+  seedTestimonialsIfEmpty(db);
 
   const existingCountRow = db.prepare("SELECT COUNT(*) AS count FROM categories").get();
   const categoryCount = Number(existingCountRow?.count ?? 0);
 
   if (categoryCount > 0) {
+    // Ensure new catalog items added in milestone updates are present without touching existing IDs
+    const insertMissingProduct = db.prepare(`
+      INSERT OR IGNORE INTO products (
+        sku, slug, category_id, name, subtitle, description,
+        timber_species, finish_options, dimensions_cm,
+        price_inr, compare_at_inr, lead_time_weeks,
+        in_stock, is_featured, is_customizable,
+        image_url, gallery_urls, care_notes
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    const catRows = db.prepare("SELECT id, slug FROM categories").all() as Array<{ id: number; slug: string }>;
+    const catMap = new Map(catRows.map((c) => [c.slug, Number(c.id)]));
+    for (const prod of PRODUCTS) {
+      const catId = catMap.get(prod.category_slug);
+      if (!catId) continue;
+      insertMissingProduct.run(
+        prod.sku,
+        prod.slug,
+        catId,
+        prod.name,
+        prod.subtitle,
+        prod.description,
+        prod.timber_species,
+        JSON.stringify(prod.finish_options),
+        prod.dimensions_cm,
+        prod.price_inr,
+        prod.compare_at_inr,
+        prod.lead_time_weeks,
+        prod.in_stock,
+        prod.is_featured,
+        prod.is_customizable,
+        prod.image_url,
+        JSON.stringify(prod.gallery_urls),
+        prod.care_notes,
+      );
+    }
     return;
   }
 

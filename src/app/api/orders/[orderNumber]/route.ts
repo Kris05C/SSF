@@ -1,9 +1,13 @@
 import { connection, NextResponse } from "next/server";
 import { z } from "zod";
 import { canAccessOrder, getSessionUser, isStaffRole } from "@/lib/auth/session";
-import { getDb } from "@/lib/db";
 import { parseJsonBody } from "@/lib/http";
-import { getOrderByNumber, listOrderTransactions } from "@/lib/orders";
+import {
+  getOrderByNumber,
+  listOrderEvents,
+  listOrderTransactions,
+  updateOrderAdminRecord,
+} from "@/lib/orders";
 
 const patchOrderSchema = z.object({
   orderStatus: z
@@ -23,7 +27,7 @@ export async function GET(
   }
 
   const { orderNumber } = await context.params;
-  const order = getOrderByNumber(orderNumber);
+  const order = await getOrderByNumber(orderNumber);
   if (!order) {
     return NextResponse.json({ error: "Order not found" }, { status: 404 });
   }
@@ -35,8 +39,11 @@ export async function GET(
     );
   }
 
-  const transactions = listOrderTransactions(order.id);
-  return NextResponse.json({ order, transactions });
+  const [transactions, events] = await Promise.all([
+    listOrderTransactions(order.id),
+    listOrderEvents(order.id),
+  ]);
+  return NextResponse.json({ order, transactions, events });
 }
 
 export async function PATCH(
@@ -52,7 +59,7 @@ export async function PATCH(
   }
 
   const { orderNumber } = await context.params;
-  const order = getOrderByNumber(orderNumber);
+  const order = await getOrderByNumber(orderNumber);
   if (!order) {
     return NextResponse.json({ error: "Order not found" }, { status: 404 });
   }
@@ -67,7 +74,6 @@ export async function PATCH(
     return NextResponse.json({ error: "No order updates specified" }, { status: 400 });
   }
 
-  const db = getDb();
   if (parsed.data.orderStatus === "cancelled" && user.role !== "owner") {
     return NextResponse.json(
       { error: "Forbidden: cancelling an order requires Owner approval" },
@@ -82,61 +88,11 @@ export async function PATCH(
     );
   }
 
-  db.exec("BEGIN");
   try {
-    if (parsed.data.orderStatus) {
-      db.prepare("UPDATE orders SET order_status = ?, updated_at = datetime('now') WHERE id = ?").run(
-        parsed.data.orderStatus,
-        order.id,
-      );
-      db.prepare(`
-        INSERT INTO audit_logs (
-          actor_user_id, actor_name, actor_role, entity_type, entity_id,
-          action, previous_value, new_value, reason
-        ) VALUES (?, ?, ?, 'order', ?, 'update_order_status', ?, ?, ?)
-      `).run(
-        user.id,
-        user.name,
-        user.role,
-        orderNumber,
-        order.order_status,
-        parsed.data.orderStatus,
-        `Staff updated order status to ${parsed.data.orderStatus}`,
-      );
-    }
-
-    if (parsed.data.markCodBalanceCollected) {
-      db.prepare(`
-        UPDATE orders
-        SET advance_paid_inr = total_inr,
-            balance_due_inr = 0,
-            payment_status = 'paid',
-            updated_at = datetime('now')
-        WHERE id = ?
-      `).run(order.id);
-      db.prepare(`
-        INSERT INTO audit_logs (
-          actor_user_id, actor_name, actor_role, entity_type, entity_id,
-          action, previous_value, new_value, reason
-        ) VALUES (?, ?, ?, 'order', ?, 'collect_cod_balance', ?, ?, ?)
-      `).run(
-        user.id,
-        user.name,
-        user.role,
-        orderNumber,
-        String(order.balance_due_inr),
-        "0",
-        "80% COD balance marked collected on delivery",
-      );
-    }
-
-    db.exec("COMMIT");
+    const updated = await updateOrderAdminRecord(order, parsed.data, user);
+    return NextResponse.json({ ok: true, order: updated });
   } catch (err) {
-    db.exec("ROLLBACK");
     const message = err instanceof Error ? err.message : "Failed to update order";
     return NextResponse.json({ error: message }, { status: 500 });
   }
-
-  const updated = getOrderByNumber(orderNumber);
-  return NextResponse.json({ ok: true, order: updated });
 }

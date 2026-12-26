@@ -2,9 +2,11 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth/session";
-import { getProducts, listCategoriesUncached } from "@/lib/catalog";
-import { getDb } from "@/lib/db";
-import { slugify } from "@/lib/format";
+import {
+  createProductRecord,
+  getProducts,
+  listCategoriesUncached,
+} from "@/lib/catalog";
 import { parseJsonBody } from "@/lib/http";
 
 const createProductSchema = z.object({
@@ -23,7 +25,12 @@ const createProductSchema = z.object({
   isFeatured: z.boolean().default(false),
   isCustomizable: z.boolean().default(true),
   imageUrl: z.string().trim().min(1).default("/images/hero-living.jpg"),
-  careNotes: z.string().trim().min(5).max(500).default("Wipe with a dry soft cloth; condition wood semi-annually."),
+  careNotes: z
+    .string()
+    .trim()
+    .min(5)
+    .max(500)
+    .default("Wipe with a dry soft cloth; condition wood semi-annually."),
 });
 
 export async function GET(request: Request) {
@@ -38,8 +45,10 @@ export async function GET(request: Request) {
       ? sortParam
       : "featured";
 
-  const products = await getProducts({ categorySlug, timber, search, inStockOnly, sort });
-  const categories = listCategoriesUncached();
+  const [products, categories] = await Promise.all([
+    getProducts({ categorySlug, timber, search, inStockOnly, sort }),
+    listCategoriesUncached(),
+  ]);
 
   return NextResponse.json({ products, categories });
 }
@@ -66,68 +75,24 @@ export async function POST(request: Request) {
       );
     }
 
-    const data = parsed.data;
-    const db = getDb();
-
-    const category = db.prepare("SELECT id FROM categories WHERE id = ?").get(data.categoryId);
-    if (!category) {
-      return NextResponse.json({ error: "Selected category does not exist" }, { status: 400 });
-    }
-
-    const normalizedSku = data.sku.toUpperCase();
-    const existingSku = db.prepare("SELECT id FROM products WHERE UPPER(sku) = ?").get(normalizedSku);
-    if (existingSku) {
-      return NextResponse.json(
-        { error: `A catalog product with SKU ${normalizedSku} already exists.` },
-        { status: 409 },
-      );
-    }
-
-    const baseSlug = slugify(data.name);
-    const existingSlug = db.prepare("SELECT id FROM products WHERE slug = ?").get(baseSlug);
-    const slug = existingSlug ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
-
-    const result = db
-      .prepare(`
-        INSERT INTO products (
-          sku, slug, category_id, name, subtitle, description,
-          timber_species, finish_options, dimensions_cm,
-          price_inr, compare_at_inr, lead_time_weeks,
-          in_stock, is_featured, is_customizable,
-          image_url, gallery_urls, care_notes
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `)
-      .run(
-        normalizedSku,
-        slug,
-        data.categoryId,
-        data.name,
-        data.subtitle,
-        data.description,
-        data.timberSpecies,
-        JSON.stringify(data.finishOptions),
-        data.dimensionsCm,
-        data.priceInr,
-        data.compareAtInr ?? null,
-        data.leadTimeWeeks,
-        data.inStock ? 1 : 0,
-        data.isFeatured ? 1 : 0,
-        data.isCustomizable ? 1 : 0,
-        data.imageUrl,
-        JSON.stringify([data.imageUrl]),
-        data.careNotes,
-      );
+    const created = await createProductRecord(parsed.data);
 
     revalidateTag("catalog", { expire: 0 });
     revalidatePath("/");
     revalidatePath("/collections");
 
-    return NextResponse.json(
-      { ok: true, id: Number(result.lastInsertRowid), slug },
-      { status: 201 },
-    );
+    return NextResponse.json({ ok: true, id: created.id, slug: created.slug }, { status: 201 });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Failed to create product";
+    if (message === "CATEGORY_NOT_FOUND") {
+      return NextResponse.json({ error: "Selected category does not exist" }, { status: 400 });
+    }
+    if (message === "DUPLICATE_SKU") {
+      return NextResponse.json(
+        { error: "A catalog product with this SKU already exists." },
+        { status: 409 },
+      );
+    }
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

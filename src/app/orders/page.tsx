@@ -21,8 +21,8 @@ async function OrdersLoader() {
   }
 
   const orders = isStaffRole(user.role)
-    ? listAllOrders()
-    : listOrdersForUser(user.id, user.email);
+    ? await listAllOrders()
+    : await listOrdersForUser(user.id, user.email);
 
   return (
     <div className="space-y-6">

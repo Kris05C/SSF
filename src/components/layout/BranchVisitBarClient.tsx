@@ -51,7 +51,10 @@ export function BranchVisitBarClient({
 
           {branches.map((branch, index) => {
             const isActive = selectedSlug === branch.slug;
-            const branchLabel = index === 0 ? "Branch 1 (Primary)" : "Branch 2 (Secondary)";
+            const branchLabel =
+              index === 0
+                ? "Branch 1: Malad West"
+                : "Branch 2: Kandivali West";
             return (
               <button
                 key={branch.slug}
@@ -74,11 +77,11 @@ export function BranchVisitBarClient({
           })}
         </div>
 
-        {/* 11-Year Legacy & Online Queries Manager */}
+        {/* 15+ Year Legacy & Online Queries Manager */}
         <div className="hidden md:flex items-center gap-3 text-[11px] text-[#5B4434]">
           <span className="inline-flex items-center gap-1 font-medium text-[#2F523E]">
             <ShieldCheck className="h-3.5 w-3.5" />
-            11 Years of Customer Trust
+            15+ Years in Business (Est. 2011)
           </span>
           <span className="text-[#D7C7B2]">•</span>
           <span>

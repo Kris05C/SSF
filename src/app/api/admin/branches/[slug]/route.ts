@@ -96,11 +96,12 @@ export async function PATCH(
   }
 
   try {
-    const branch = updateBranchDetails(slug, d, user);
+    const branch = await updateBranchDetails(slug, d, user);
+    const auditLogs = await listAuditLogs(40);
     revalidatePath("/", "layout");
     revalidatePath("/");
     revalidatePath("/contact");
-    return NextResponse.json({ ok: true, branch, auditLogs: listAuditLogs(40) });
+    return NextResponse.json({ ok: true, branch, auditLogs });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unable to update branch";
     return NextResponse.json({ error: message }, { status: 400 });

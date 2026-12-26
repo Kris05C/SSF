@@ -34,16 +34,17 @@ export async function POST(
   }
 
   try {
-    const branch = setBranchVerificationStatus(
+    const branch = await setBranchVerificationStatus(
       slug,
       parsed.data.decision,
       parsed.data.notes,
       user,
     );
+    const auditLogs = await listAuditLogs(40);
     revalidatePath("/", "layout");
     revalidatePath("/");
     revalidatePath("/contact");
-    return NextResponse.json({ ok: true, branch, auditLogs: listAuditLogs(40) });
+    return NextResponse.json({ ok: true, branch, auditLogs });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unable to verify branch";
     return NextResponse.json({ error: message }, { status: 400 });

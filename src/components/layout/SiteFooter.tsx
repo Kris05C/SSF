@@ -45,11 +45,12 @@ export function SiteFooter() {
         <div className="md:col-span-4 space-y-5">
           <BrandLogo variant="light" />
           <p className="text-sm leading-relaxed text-[#E5D9CA] max-w-sm">
-            Serving customers with trust for over <strong className="text-white">11 years</strong>—crafting solid teakwood and sheesham furniture built to order for homes and offices.
+            Serving Mumbai families &amp; offices with trust for{" "}
+            <strong className="text-white">15+ years (Est. 2011)</strong>—handcrafting solid teak &amp; sheesham beds, sofas, sofa-cum-beds, dining tables, wardrobes &amp; office furniture across Malad West &amp; Kandivali West.
           </p>
           <p className="text-xs leading-relaxed text-[#D4C3AF]">
             Founder &amp; Online Queries Lead:{" "}
-            <strong className="text-white">Chandrabhan Ramsamujh Chaurasiya</strong> (managing all online orders, enquiries &amp; support).
+            <strong className="text-white">Chandrabhan Ramsamujh Chaurasiya</strong> (managing all online orders, home measurements &amp; support).
           </p>
           <div className="space-y-2 pt-1 text-xs text-[#D9CFC2]">
             <p className="text-[11px] uppercase tracking-[0.18em] text-[#D4AC6E] font-semibold">

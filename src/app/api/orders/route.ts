@@ -33,8 +33,8 @@ export async function GET() {
   }
 
   const orders = isStaffRole(user.role)
-    ? listAllOrders()
-    : listOrdersForUser(user.id, user.email);
+    ? await listAllOrders()
+    : await listOrdersForUser(user.id, user.email);
 
   return NextResponse.json({ orders });
 }
@@ -59,7 +59,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const { order, deduplicated } = createOrderIdempotent({
+    const { order, deduplicated } = await createOrderIdempotent({
       userId: user.id,
       customerName: parsed.data.customerName,
       customerEmail: parsed.data.customerEmail,

@@ -182,3 +182,50 @@ export interface AuditLogRecord {
   reason: string | null;
   created_at: string;
 }
+
+export type AppointmentServiceType =
+  | "showroom_visit"
+  | "home_measurement"
+  | "video_consultation";
+
+export type AppointmentStatus = "pending" | "confirmed" | "completed" | "cancelled";
+
+export interface AppointmentRecord {
+  id: number;
+  reference_code: string;
+  branch_slug: string;
+  service_type: AppointmentServiceType;
+  customer_name: string;
+  customer_phone: string;
+  customer_email: string;
+  locality: string;
+  preferred_date: string;
+  preferred_slot: string;
+  notes: string;
+  status: AppointmentStatus;
+  assigned_staff: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TestimonialRecord {
+  id: number;
+  customer_name: string;
+  locality: string;
+  project_type: string;
+  rating: number;
+  quote: string;
+  branch_slug: string;
+  is_featured: boolean;
+  created_at: string;
+}
+
+export interface OrderEventRecord {
+  id: number;
+  order_id: number;
+  status: string;
+  title: string;
+  notes: string;
+  actor_name: string;
+  created_at: string;
+}

@@ -36,18 +36,20 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    default: "Shiv Sagar Furniture | Handcrafted Solid Teak & Bespoke Joinery",
+    default: "Shiv Sagar Furniture | 15+ Years in Malad West & Kandivali West, Mumbai",
     template: "%s | Shiv Sagar Furniture",
   },
   description:
-    "Shiv Sagar Furniture crafts solid teakwood and sheesham furniture—living, dining, bedroom, study, and custom architectural commissions.",
+    "Shiv Sagar Furniture (Est. 2011) — 15+ years crafting solid teakwood & sheesham beds, sofas, sofa-cum-beds, dining tables, wardrobes, office chairs, and custom furniture in Malad West & Kandivali West, Mumbai.",
   keywords: [
     "Shiv Sagar Furniture",
-    "solid teak furniture",
+    "Shiv Sagar Furniture Malad West",
+    "Shiv Sagar Furniture Kandivali West",
+    "Charkop furniture showroom",
+    "solid teak furniture Mumbai",
     "sheesham wood furniture",
-    "bespoke furniture India",
-    "handcrafted wooden furniture",
-    "custom dining table",
+    "sofa cum bed Mumbai",
+    "custom wooden furniture",
   ],
   appleWebApp: {
     capable: true,

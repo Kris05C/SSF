@@ -24,7 +24,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid payment intent request" }, { status: 400 });
   }
 
-  const order = getOrderByNumber(parsed.data.orderNumber);
+  const order = await getOrderByNumber(parsed.data.orderNumber);
   if (!order) {
     return NextResponse.json({ error: "Order not found" }, { status: 404 });
   }

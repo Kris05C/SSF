@@ -15,9 +15,11 @@ export async function GET() {
     );
   }
 
-  return NextResponse.json({
-    branches: listBranches(),
-    settings: getBusinessSettings(),
-    auditLogs: listAuditLogs(40),
-  });
+  const [branches, settings, auditLogs] = await Promise.all([
+    listBranches(),
+    getBusinessSettings(),
+    listAuditLogs(40),
+  ]);
+
+  return NextResponse.json({ branches, settings, auditLogs });
 }

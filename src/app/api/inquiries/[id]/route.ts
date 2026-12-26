@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser, isStaffRole } from "@/lib/auth/session";
-import { getDb } from "@/lib/db";
+import { updateInquiryStatusRecord } from "@/lib/catalog";
 import { parseJsonBody } from "@/lib/http";
 
 const patchInquirySchema = z.object({
@@ -32,12 +32,8 @@ export async function PATCH(
     return NextResponse.json({ error: "Invalid status value" }, { status: 400 });
   }
 
-  const db = getDb();
-  const res = db
-    .prepare("UPDATE inquiries SET status = ? WHERE id = ?")
-    .run(parsed.data.status, inquiryId);
-
-  if (Number(res.changes) === 0) {
+  const updated = await updateInquiryStatusRecord(inquiryId, parsed.data.status);
+  if (!updated) {
     return NextResponse.json({ error: "Inquiry not found" }, { status: 404 });
   }
 
