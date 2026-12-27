@@ -1,7 +1,14 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { getDb } from "./db";
 import { formatInr, safeJsonArray, slugify } from "./format";
-import { createSupabaseAdminClient } from "./supabase/server";
+import {
+  clearSupabaseBackoff,
+  markSupabaseUnavailableTemporarily,
+} from "./supabase/config";
+import {
+  createSupabaseAdminClient,
+  createSupabasePublicClient,
+} from "./supabase/server";
 import type { Category, Inquiry, InquiryStatus, InquiryType, Product } from "./types";
 
 function mapCategory(row: Record<string, unknown>): Category {
@@ -91,13 +98,14 @@ export async function getCategories(): Promise<Category[]> {
   cacheTag("catalog");
   cacheLife("hours");
 
-  const supabase = createSupabaseAdminClient();
+  const supabase = createSupabaseAdminClient() ?? createSupabasePublicClient();
   if (supabase) {
     const [{ data: cats, error: catErr }, { data: prods }] = await Promise.all([
       supabase.from("categories").select("*").order("sort_order", { ascending: true }),
       supabase.from("products").select("category_id"),
     ]);
-    if (!catErr && cats) {
+    if (!catErr && cats && cats.length > 0) {
+      clearSupabaseBackoff();
       const counts = new Map<number, number>();
       for (const p of prods ?? []) {
         const cid = Number(p.category_id);
@@ -107,6 +115,7 @@ export async function getCategories(): Promise<Category[]> {
         mapCategory({ ...c, product_count: counts.get(Number(c.id)) ?? 0 }),
       );
     }
+    markSupabaseUnavailableTemporarily();
   }
 
   const db = getDb();
@@ -145,7 +154,7 @@ export async function getProducts(filters: ProductFilterOptions = {}): Promise<P
   cacheTag("catalog");
   cacheLife("hours");
 
-  const supabase = createSupabaseAdminClient();
+  const supabase = createSupabaseAdminClient() ?? createSupabasePublicClient();
   if (supabase) {
     const { data, error } = await supabase
       .from("products")
@@ -153,7 +162,8 @@ export async function getProducts(filters: ProductFilterOptions = {}): Promise<P
       .order("is_featured", { ascending: false })
       .order("id", { ascending: true });
 
-    if (!error && data) {
+    if (!error && data && data.length > 0) {
+      clearSupabaseBackoff();
       let items = data.map(mapProduct);
       if (filters.categorySlug && filters.categorySlug !== "all") {
         items = items.filter((p) => p.category_slug === filters.categorySlug);
@@ -176,6 +186,7 @@ export async function getProducts(filters: ProductFilterOptions = {}): Promise<P
       if (filters.sort === "newest") items.sort((a, b) => b.id - a.id);
       return items;
     }
+    markSupabaseUnavailableTemporarily();
   }
 
   const db = getDb();

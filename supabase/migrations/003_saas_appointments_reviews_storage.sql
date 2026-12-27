@@ -114,13 +114,18 @@ CREATE POLICY "Users can read own order events"
     )
   );
 
--- Storage bucket for catalog & custom-order imagery
-INSERT INTO storage.buckets (id, name, public)
-VALUES ('ssf-media', 'ssf-media', TRUE)
-ON CONFLICT (id) DO NOTHING;
+-- Storage bucket for catalog & custom-order imagery (permission-safe)
+DO $$
+BEGIN
+  INSERT INTO storage.buckets (id, name, public)
+  VALUES ('ssf-media', 'ssf-media', TRUE)
+  ON CONFLICT (id) DO NOTHING;
 
-DROP POLICY IF EXISTS "Public read ssf-media" ON storage.objects;
-CREATE POLICY "Public read ssf-media"
-  ON storage.objects FOR SELECT
-  TO anon, authenticated
-  USING (bucket_id = 'ssf-media');
+  DROP POLICY IF EXISTS "Public read ssf-media" ON storage.objects;
+  CREATE POLICY "Public read ssf-media"
+    ON storage.objects FOR SELECT
+    TO anon, authenticated
+    USING (bucket_id = 'ssf-media');
+EXCEPTION WHEN OTHERS THEN
+  RAISE NOTICE 'Skipped storage bucket/policy setup: %', SQLERRM;
+END $$;

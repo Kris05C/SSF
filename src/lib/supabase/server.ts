@@ -5,6 +5,7 @@ import {
   getSupabaseAnonKey,
   getSupabaseServiceRoleKey,
   getSupabaseUrl,
+  isSupabaseBackoffActive,
 } from "./config";
 
 /**
@@ -32,6 +33,24 @@ export async function createSupabaseServerClient(): Promise<SupabaseClient | nul
           // Server Components cannot mutate cookies during render
         }
       },
+    },
+  });
+}
+
+/**
+ * Creates a stateless public Supabase client (using anon/publishable key, no cookies).
+ * Safe inside Next.js "use cache" functions and public read queries.
+ */
+export function createSupabasePublicClient(): SupabaseClient | null {
+  if (isSupabaseBackoffActive()) return null;
+  const url = getSupabaseUrl();
+  const anonKey = getSupabaseAnonKey();
+  if (!url || !anonKey) return null;
+
+  return createClient(url, anonKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
     },
   });
 }

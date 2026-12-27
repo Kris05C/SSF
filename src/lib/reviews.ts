@@ -1,6 +1,13 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { getDb } from "@/lib/db";
-import { createSupabaseAdminClient } from "@/lib/supabase/server";
+import {
+  clearSupabaseBackoff,
+  markSupabaseUnavailableTemporarily,
+} from "@/lib/supabase/config";
+import {
+  createSupabaseAdminClient,
+  createSupabasePublicClient,
+} from "@/lib/supabase/server";
 import type { TestimonialRecord } from "./types";
 
 function mapTestimonial(row: Record<string, unknown>): TestimonialRecord {
@@ -22,16 +29,18 @@ export async function listFeaturedTestimonials(): Promise<TestimonialRecord[]> {
   cacheTag("catalog");
   cacheLife("hours");
 
-  const supabase = createSupabaseAdminClient();
+  const supabase = createSupabaseAdminClient() ?? createSupabasePublicClient();
   if (supabase) {
     const { data, error } = await supabase
       .from("testimonials")
       .select("*")
       .eq("is_featured", true)
       .order("id", { ascending: true });
-    if (!error && data) {
+    if (!error && data && data.length > 0) {
+      clearSupabaseBackoff();
       return data.map(mapTestimonial);
     }
+    markSupabaseUnavailableTemporarily();
   }
 
   const db = getDb();

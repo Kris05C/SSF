@@ -22,3 +22,18 @@ export function isSupabaseConfigured(): boolean {
 export function isSupabaseAdminConfigured(): boolean {
   return Boolean(getSupabaseUrl() && getSupabaseServiceRoleKey());
 }
+
+const BACKOFF_MS = 60_000;
+let supabaseUnavailableUntil = 0;
+
+export function isSupabaseBackoffActive(): boolean {
+  return Date.now() < supabaseUnavailableUntil;
+}
+
+export function markSupabaseUnavailableTemporarily(): void {
+  supabaseUnavailableUntil = Date.now() + BACKOFF_MS;
+}
+
+export function clearSupabaseBackoff(): void {
+  supabaseUnavailableUntil = 0;
+}

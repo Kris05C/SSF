@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Calendar, CheckCircle2, Clock, Home, MapPin, Video } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { buildWhatsAppUrl, ENQUIRY_WHATSAPP_DIGITS } from "@/lib/whatsapp";
@@ -44,6 +44,9 @@ function getDefaultDate(): string {
   return d.toISOString().split("T")[0];
 }
 
+const emptySubscribe = () => () => {};
+const getServerDateSnapshot = () => "";
+
 export function AppointmentBookingForm({
   defaultService = "showroom_visit",
 }: {
@@ -56,12 +59,14 @@ export function AppointmentBookingForm({
   const [customerEmail, setCustomerEmail] = useState("");
   const [locality, setLocality] = useState("");
   const [preferredDate, setPreferredDate] = useState("");
+  const defaultClientDate = useSyncExternalStore(
+    emptySubscribe,
+    getDefaultDate,
+    getServerDateSnapshot,
+  );
+  const effectiveDate = preferredDate || defaultClientDate;
   const [preferredSlot, setPreferredSlot] = useState(TIME_SLOTS[0]);
   const [notes, setNotes] = useState("");
-
-  useEffect(() => {
-    setPreferredDate((prev) => prev || getDefaultDate());
-  }, []);
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -84,7 +89,7 @@ export function AppointmentBookingForm({
           customerPhone,
           customerEmail,
           locality,
-          preferredDate,
+          preferredDate: effectiveDate,
           preferredSlot,
           notes,
         }),
@@ -104,7 +109,7 @@ export function AppointmentBookingForm({
 
       setBookedRef(data.referenceCode);
       setBookedSummary(
-        `Booking Ref: ${data.referenceCode}\nService: ${serviceText}\nBranch: ${branchText}\nDate & Slot: ${preferredDate} (${preferredSlot})\nName: ${customerName} (${customerPhone})${locality ? `\nLocality: ${locality}` : ""}`,
+        `Booking Ref: ${data.referenceCode}\nService: ${serviceText}\nBranch: ${branchText}\nDate & Slot: ${effectiveDate} (${preferredSlot})\nName: ${customerName} (${customerPhone})${locality ? `\nLocality: ${locality}` : ""}`,
       );
       setCustomerName("");
       setCustomerPhone("");
@@ -242,7 +247,7 @@ export function AppointmentBookingForm({
           <input
             type="date"
             required
-            value={preferredDate}
+            value={effectiveDate}
             onChange={(e) => setPreferredDate(e.target.value)}
             className="w-full border border-[#E2D6C5] bg-[#FBF8F3] px-3 py-2.5 text-sm focus:border-[#A86A28] focus:bg-white focus:outline-none"
           />

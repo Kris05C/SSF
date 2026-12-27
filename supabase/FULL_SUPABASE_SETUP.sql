@@ -268,12 +268,17 @@ DROP POLICY IF EXISTS "Users can read own order events" ON order_events;
 CREATE POLICY "Users can read own order events" ON order_events FOR SELECT TO authenticated
   USING (EXISTS (SELECT 1 FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = order_events.order_id AND u.auth_uid = (SELECT auth.uid())));
 
--- 4. STORAGE BUCKET
-INSERT INTO storage.buckets (id, name, public) VALUES ('ssf-media', 'ssf-media', TRUE)
-ON CONFLICT (id) DO NOTHING;
+-- 4. STORAGE BUCKET (permission-safe in case storage.objects is managed via Dashboard)
+DO $$
+BEGIN
+  INSERT INTO storage.buckets (id, name, public) VALUES ('ssf-media', 'ssf-media', TRUE)
+  ON CONFLICT (id) DO NOTHING;
 
-DROP POLICY IF EXISTS "Public read ssf-media" ON storage.objects;
-CREATE POLICY "Public read ssf-media" ON storage.objects FOR SELECT TO anon, authenticated USING (bucket_id = 'ssf-media');
+  DROP POLICY IF EXISTS "Public read ssf-media" ON storage.objects;
+  CREATE POLICY "Public read ssf-media" ON storage.objects FOR SELECT TO anon, authenticated USING (bucket_id = 'ssf-media');
+EXCEPTION WHEN OTHERS THEN
+  RAISE NOTICE 'Skipped storage bucket/policy setup (configure ssf-media in Storage UI if needed): %', SQLERRM;
+END $$;
 
 -- 5. SEED VERIFIED MUMBAI BRANCHES (MALAD WEST & KANDIVALI WEST — 15+ YEARS IN BUSINESS)
 INSERT INTO branches (

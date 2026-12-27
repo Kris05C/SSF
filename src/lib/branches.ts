@@ -1,6 +1,13 @@
 import { getDb } from "./db";
 import type { SessionUser } from "./auth/session";
-import { createSupabaseAdminClient } from "./supabase/server";
+import {
+  clearSupabaseBackoff,
+  markSupabaseUnavailableTemporarily,
+} from "./supabase/config";
+import {
+  createSupabaseAdminClient,
+  createSupabasePublicClient,
+} from "./supabase/server";
 import type {
   AuditLogRecord,
   BranchRecord,
@@ -56,18 +63,20 @@ function mapAuditLog(row: Record<string, unknown>): AuditLogRecord {
 }
 
 export async function listBranches(): Promise<BranchRecord[]> {
-  const supabase = createSupabaseAdminClient();
+  const supabase = createSupabaseAdminClient() ?? createSupabasePublicClient();
   if (supabase) {
     const { data, error } = await supabase
       .from("branches")
       .select("*")
       .order("id", { ascending: true });
-    if (!error && data) {
+    if (!error && data && data.length > 0) {
+      clearSupabaseBackoff();
       const mapped = data.map(mapBranch);
       return mapped.sort((a, b) =>
         a.branch_type === b.branch_type ? a.id - b.id : a.branch_type === "primary" ? -1 : 1,
       );
     }
+    markSupabaseUnavailableTemporarily();
   }
 
   const db = getDb();
@@ -80,7 +89,7 @@ export async function listBranches(): Promise<BranchRecord[]> {
 }
 
 export async function getBranchBySlug(slug: string): Promise<BranchRecord | null> {
-  const supabase = createSupabaseAdminClient();
+  const supabase = createSupabaseAdminClient() ?? createSupabasePublicClient();
   if (supabase) {
     const { data, error } = await supabase
       .from("branches")
@@ -88,7 +97,6 @@ export async function getBranchBySlug(slug: string): Promise<BranchRecord | null
       .eq("slug", slug)
       .maybeSingle();
     if (!error && data) return mapBranch(data);
-    if (!error && !data) return null;
   }
 
   const db = getDb();
@@ -98,16 +106,22 @@ export async function getBranchBySlug(slug: string): Promise<BranchRecord | null
 
 export async function getBusinessSettings(): Promise<BusinessSettingsRecord> {
   const map = new Map<string, string>();
-  const supabase = createSupabaseAdminClient();
+  const supabase = createSupabaseAdminClient() ?? createSupabasePublicClient();
+  let loadedFromSupabase = false;
 
   if (supabase) {
     const { data, error } = await supabase.from("business_settings").select("key, value");
-    if (!error && data) {
+    if (!error && data && data.length > 0) {
+      clearSupabaseBackoff();
+      loadedFromSupabase = true;
       for (const r of data) {
         map.set(String(r.key), String(r.value));
       }
+    } else {
+      markSupabaseUnavailableTemporarily();
     }
-  } else {
+  }
+  if (!loadedFromSupabase) {
     const db = getDb();
     const rows = db.prepare("SELECT key, value FROM business_settings").all();
     for (const r of rows) {
